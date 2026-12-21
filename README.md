@@ -319,7 +319,7 @@ main monitors are analog, so there is no single system-wide input to select.
 
 Each monitor also gets three calibration controls: **Bass Management Crossover** (`Full band`
 for no bass management, or 50-120 Hz), **Level** (-60 to 0 dB, attenuation only) and
-**Delay** (0-192 ms). They are
+**Delay** (0-200 ms for a subwoofer, 0-85 ms for a monitor). They are
 disabled by default, because a group preset normally owns them and overwrites them at its next
 push — enable them in Home Assistant for a speaker you want to trim by hand.
 
@@ -394,7 +394,8 @@ gensam:
       source: aes3_sum            # analog | aes3_a | aes3_b | aes3_sum
       crossover: 90               # Hz, or full_band for a system without a subwoofer
       level_db: -1.9258           # per-speaker trim from AutoCal
-      delay_samples: 289          # alignment delay, 48 kHz samples (max 9216 = 192 ms)
+      delay_samples: 289          # alignment delay, 48 kHz samples (max 9600 = 200 ms on a
+                                  # subwoofer, 4080 = 85 ms on a monitor)
       filters:                    # up to 20; the rest are left flat
         - {type: low_shelf, frequency: 118.711, gain: -0.177536}
         - {type: bypass, frequency: 100, gain: 0}
@@ -463,9 +464,11 @@ Setup files are read as UTF-8, falling back to Latin-1 for older files. Each spe
 the numbered monitor entity slots remain stable even when speakers are renamed or discovered in
 a different order.
 
-A speaker's `Time-of-flight_Compensation` becomes its delay, and a subwoofer's AutoPhase angle
-becomes the delay that realises it at the crossover. If a speaker has both, only the time of
-flight is applied, because how GLM combines them has not been captured.
+A speaker's delay is its `Time-of-flight_Compensation` plus its `Video_Delay`; a subwoofer also
+adds its AutoPhase angle as the delay that realises it at the crossover (none without one). The
+sum is capped at 200 ms for a subwoofer and 85 ms for a monitor, then rounded once to 48 kHz
+samples. This combination rule comes from an unofficial description of GLM, not from Genelec
+documentation, and has not been confirmed by a capture.
 
 Anything the import cannot carry across is reported rather than dropped quietly. Pay attention
 to those warnings: they are the difference between the group sounding as GLM calibrated it,

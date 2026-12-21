@@ -320,12 +320,12 @@ void GenSAMHub::snoop_dsp_(const Frame &frame) {
     return;
   }
 
-  if (samples > MAX_DELAY_SAMPLES) {
+  if (samples > mon->max_delay_samples()) {
     if (b != nullptr && b->delay_configured) {
       b->delay_configured = false;
       ESP_LOGW(TAG, "[Sniffed] Monitor 0x%02X delay set to %u samples, past the %u this "
                     "component asserts; no longer asserting its delay",
-               frame.address, (unsigned) samples, (unsigned) MAX_DELAY_SAMPLES);
+               frame.address, (unsigned) samples, (unsigned) mon->max_delay_samples());
     }
     return;
   }

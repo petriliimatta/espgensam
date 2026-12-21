@@ -504,10 +504,11 @@ frames `0x40 payload=[00 03 02 01]` / `[00 03 02 02]` with **Automatic** selecte
 Those are baseline observations, not controlled LED or automatic-routing experiments.
 The group reapplication after the first store included
 `0x10 payload=[02 00 00 00 29]` to `0x0D`, consistent with the group's 0.85 ms ToF value
-being rounded to 41 samples at 48 kHz. A controlled ToF sweep is still needed to establish
-the general rounding rule and any interaction with AutoPhase. Until then the runtime `.sam`
-importer sends round(ms × 48) samples, and when a device has both a ToF and a nonzero
-AutoPhase angle it applies the ToF alone and warns.
+being rounded to 41 samples at 48 kHz. A controlled ToF sweep is still needed to confirm
+the general rounding rule and the interaction with AutoPhase. The runtime `.sam` importer
+follows an unofficial (non-Genelec) description of GLM: delay = ToF + phase delay (subwoofer
+only, with a crossover) + `Video_Delay` in ms, capped at 200 ms on a subwoofer and 85 ms on a
+monitor, sent as round(ms × 48) samples.
 
 The original settings were restored and observed on the wire: 10 min, High, LEDs On.
 No ESPGenSAM `TX ->` records occurred. The log contains some invalid-CRC frames elsewhere;

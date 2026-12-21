@@ -179,13 +179,14 @@ CROSSOVER_FULL_BAND_KEY = "full_band"
 MIN_LEVEL_DB = -60.0
 MAX_LEVEL_DB = 0.0
 LEVEL_STEP_DB = 0.1
-MAX_DELAY_SAMPLES = 9216
+MAX_DELAY_SAMPLES = 9600
 
 # Bounds of the LFE level wire field, a signed byte of whole decibels; mirror const.h.
 # These are the encoding's own limits, not a range GLM is known to offer.
 MIN_LFE_LEVEL_DB = -128.0
 MAX_LFE_LEVEL_DB = 127.0
-MAX_DELAY_MS = 192.0
+# The subwoofer ceiling; the hub lowers a monitor's to 85 ms once its model is known.
+MAX_DELAY_MS = 200.0
 DELAY_STEP_MS = 0.1
 
 # YAML `source:` -> (C++ source constant, C++ AES3 channel constant).

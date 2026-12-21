@@ -2,6 +2,7 @@
 /// See speaker_settings.h for identity format, trust limits and public API documentation.
 
 #include "speaker_settings.h"
+#include <algorithm>
 #include <cstdio>
 
 namespace esphome {
@@ -57,7 +58,8 @@ Frame make_group_setting_frame(uint8_t addr, const GroupDevice &dev, bool subwoo
   if (!dev.enabled) return {};
   switch (step) {
     case GROUP_STEP_PREPARE: return make_use_stored_settings(addr);
-    case GROUP_STEP_DELAY: return make_delay(addr, bypass ? 0 : dev.delay_samples);
+    case GROUP_STEP_DELAY:
+      return make_delay(addr, bypass ? 0 : std::min(dev.delay_samples, max_delay_samples(subwoofer)));
     case GROUP_STEP_LEVEL: return make_level(addr, bypass ? 0.0f : dev.level_db);
     case GROUP_STEP_CROSSOVER: return make_crossover(addr, dev.crossover_hz);
     case GROUP_STEP_SOURCE: return make_audio_source(addr, 0, dev.source, dev.aes3_channel);

@@ -28,6 +28,7 @@ struct GenSAMMonitorBinding {
 };
 struct GenSAMMonitor {
   GenSAMMonitorBinding *binding;
+  uint32_t max_delay_samples() const { return MAX_MONITOR_DELAY_SAMPLES; }
 };
 struct Registry {
   void set_level(GenSAMMonitor &mon, float db) {
@@ -71,6 +72,12 @@ int main() {
   hub.snoop_dsp_(regular);
   assert(hub.binding.level_configured);
   assert(hub.binding.level_db < -19.9f && hub.binding.level_db > -20.1f);
+
+  // A monitor's ceiling is 85 ms (4080 samples); GLM writing past it ends assertion.
+  hub.snoop_dsp_(make_delay(0x02, MAX_MONITOR_DELAY_SAMPLES));
+  assert(hub.binding.delay_configured && hub.binding.delay_samples == MAX_MONITOR_DELAY_SAMPLES);
+  hub.snoop_dsp_(make_delay(0x02, MAX_MONITOR_DELAY_SAMPLES + 1));
+  assert(!hub.binding.delay_configured);
 }
 '''
     with tempfile.TemporaryDirectory(prefix="gensam-snoop-dsp-") as directory:

@@ -109,7 +109,19 @@ int main(int argc, char **argv) {
   assert(presets.groups()[0].devices[0].delay_samples == 41 && warnings.empty());
   const auto tof_and_phase = replace(sam, "Phase(degrees)", "Time-of-flight_Compensation:0.85\nPhase(degrees)");
   assert(parse_sam_runtime(tof_and_phase, presets, warnings, error));
-  assert(presets.groups()[0].devices[0].delay_samples == 41 && warnings.size() == 1);
+  assert(presets.groups()[0].devices[0].delay_samples == 330 && warnings.empty());
+  // 0.6 + 288.89 samples: one rounding of the sum gives 289, rounding each part would give 290.
+  const auto rounded_once = replace(sam, "Phase(degrees)", "Time-of-flight_Compensation:0.0125\nPhase(degrees)");
+  assert(parse_sam_runtime(rounded_once, presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 289);
+  const auto video = replace(sam, "Phase(degrees)", "Video_Delay:10\nPhase(degrees)");
+  assert(parse_sam_runtime(video, presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 769 && warnings.empty());
+  assert(parse_sam_runtime(replace(sam, "Phase(degrees)", "Video_Delay:250\nPhase(degrees)"),
+                           presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 9600 && warnings.size() == 1);
+  assert(!parse_sam_runtime(replace(sam, "Phase(degrees)", "Video_Delay:-1\nPhase(degrees)"),
+                            presets, warnings, error));
   assert(!parse_sam_runtime(replace(sam, "Phase(degrees)", "Time-of-flight_Compensation:-1\nPhase(degrees)"),
                             presets, warnings, error));
   assert(parse_sam_runtime(replace(sam, "Phase(degrees):-165", "Phase(degrees):45"), presets, warnings, error));
@@ -132,7 +144,16 @@ int main(int argc, char **argv) {
   twoway = replace(twoway, "SR:12000", "SR:48000");
   twoway = replace(twoway, "Notch:1", "LP_Shelve:1\nFrequency:80\nGain:-1\nSR:48000\n"
                                       "HP_Shelve:1\nFrequency:8000\nGain:-1\nSR:48000\nNotch:1");
+  // Phase belongs to the subwoofer alone; the two-way keeps ToF + Video_Delay, capped at 85 ms.
+  assert(parse_sam_runtime(replace(twoway, "Phase(degrees)",
+                                   "Time-of-flight_Compensation:0.85\nVideo_Delay:10\nPhase(degrees)"),
+                           presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 521);
+  assert(parse_sam_runtime(replace(twoway, "Phase(degrees)", "Video_Delay:100\nPhase(degrees)"),
+                           presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 4080 && warnings.size() == 2);
   assert(parse_sam_runtime(twoway, presets, warnings, error));
+  assert(presets.groups()[0].devices[0].delay_samples == 0 && warnings.size() == 1);
   const auto &bands = presets.groups()[0].devices[0];
   assert(bands.bands[0].type == PeqType::LOW_SHELF);
   assert(bands.bands[2].type == PeqType::HIGH_SHELF);

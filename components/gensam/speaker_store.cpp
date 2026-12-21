@@ -114,7 +114,8 @@ void GenSAMHub::resolve_speaker_groups_() {
         registry_.set_binding_input(*mon.binding, dev->source, dev->aes3_channel);
         registry_.set_binding_crossover(*mon.binding, dev->crossover_hz);
         registry_.set_binding_level(*mon.binding, dev->level_db);
-        registry_.set_binding_delay(*mon.binding, dev->delay_samples);
+        registry_.set_binding_delay(*mon.binding,
+                                    std::min(dev->delay_samples, max_delay_samples(mon.is_subwoofer())));
       }
     }
   }

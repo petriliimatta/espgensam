@@ -213,6 +213,13 @@ struct GenSAMMonitor {
   /// Note: The W371 adaptive woofer system is an adaptive woofer system, not a subwoofer, and is excluded.
   bool is_subwoofer() const { return !model.empty() && model[0] == '7'; }
 
+  /// @brief Delay ceiling for this speaker, in samples at DSP_DELAY_RATE_HZ.
+  /// @return The class ceiling once the model is known; the larger subwoofer ceiling before,
+  ///         so an unidentified subwoofer is not cut short.
+  uint32_t max_delay_samples() const {
+    return model.empty() ? MAX_DELAY_SAMPLES : gensam::max_delay_samples(is_subwoofer());
+  }
+
   /// @brief Check if this monitor matches a configured binding by serial number or unique ID.
   /// @param b The candidate binding to test against.
   /// @return True if serial number matches (case-insensitive) or decimal unique ID matches.

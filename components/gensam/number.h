@@ -28,7 +28,8 @@
 ///      the value away from the sample grid.
 ///    - A group's own delays are arbitrary - 289 samples is 6.0208333 ms - so a published
 ///      state frequently does not sit on the 0.1 ms display step. That is the honest value.
-///    - The range stops at 192 ms, the limit the GLM v5 user interface enforces.
+///    - The range stops at 200 ms, GLM's subwoofer ceiling. Monitors stop at 85 ms; the hub
+///      clamps to the speaker's class once its model is known, and the entity shows the result.
 ///
 /// 3. Why Nothing is Pushed at Boot:
 ///    Neither of the two entities above, nor the crossover select, is registered with a
@@ -108,9 +109,10 @@ class GenSAMDelayNumber : public number::Number {
   /// @brief Action executed when user adjusts the delay in Home Assistant.
   /// @param value Requested delay in milliseconds.
   void control(float value) override {
-    const uint32_t samples = delay_ms_to_samples(value);
+    uint32_t samples = delay_ms_to_samples(value);
 
     if (hub_ != nullptr) {
+      samples = hub_->clamp_monitor_delay(serial_or_id_, samples);
       hub_->set_monitor_delay_by_serial(serial_or_id_, samples);
     }
     // The exact equivalent of the sample count that was sent, not the requested value: the

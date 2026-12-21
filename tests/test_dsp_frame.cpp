@@ -377,7 +377,7 @@ void test_delay_unit_round_trip() {
         "289 samples is 6.0208333 ms, not a round number");
   check(delay_samples_to_ms(4800) == 100.0f, "4800 samples is exactly 100 ms");
   check(delay_ms_to_samples(esphome::gensam::MAX_DELAY_MS) == esphome::gensam::MAX_DELAY_SAMPLES,
-        "192 ms is the 9216-sample ceiling");
+        "200 ms is the 9600-sample ceiling");
 }
 
 void test_delay_clamping() {

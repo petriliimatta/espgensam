@@ -613,13 +613,23 @@ class GenSAMHub : public Component {
 
   /// @brief Set the time-of-flight delay for an individual monitor by logical address.
   /// @param address Logical bus address (0x02..0xEF).
-  /// @param samples Delay in samples at DSP_DELAY_RATE_HZ, clamped to MAX_DELAY_SAMPLES.
+  /// @param samples Delay in samples at DSP_DELAY_RATE_HZ, clamped to the monitor's
+  ///        GenSAMMonitor::max_delay_samples().
   void set_monitor_delay(uint8_t address, uint32_t samples);
 
   /// @brief Set the time-of-flight delay for an individual monitor by serial number or unique ID.
   /// @param serial_or_id Serial number string (e.g. "7350APM88123456") or decimal unique ID string.
-  /// @param samples Delay in samples at DSP_DELAY_RATE_HZ, clamped to MAX_DELAY_SAMPLES.
+  /// @param samples Delay in samples at DSP_DELAY_RATE_HZ, clamped by clamp_monitor_delay().
   void set_monitor_delay_by_serial(const std::string &serial_or_id, uint32_t samples);
+
+  /// @brief Clamp a delay to the ceiling of the speaker's device class.
+  ///
+  /// Subwoofers allow 200 ms and monitors 85 ms. A speaker that is not discovered, or whose
+  /// model is not yet known, gets the larger subwoofer ceiling.
+  /// @param serial_or_id Serial number string or decimal unique ID string.
+  /// @param samples Requested delay in samples at DSP_DELAY_RATE_HZ.
+  /// @return The delay that set_monitor_delay_by_serial() would apply.
+  uint32_t clamp_monitor_delay(const std::string &serial_or_id, uint32_t samples);
 
   /// @brief Set input routing for an individual monitor by logical RS-485 address.
   ///

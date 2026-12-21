@@ -1365,13 +1365,12 @@ void GenSAMHub::set_monitor_delay(uint8_t address, uint32_t samples) {
     const auto id = std::to_string(mon->unique_id);
     if (this->defer_user_command_([this, id, samples]() { this->set_monitor_delay_by_serial(id, samples); })) return;
   }
-  const uint32_t delay = std::min(samples, MAX_DELAY_SAMPLES);
-
   GenSAMMonitor *mon = registry_.find(address);
   if (mon == nullptr) {
     ESP_LOGW(TAG, "Cannot set delay for unknown monitor 0x%02X", address);
     return;
   }
+  const uint32_t delay = std::min(samples, mon->max_delay_samples());
 
   if (!can_transmit()) {
     ESP_LOGW(TAG, "Cannot send delay command to 0x%02X: bus not available for TX", address);
@@ -1393,7 +1392,7 @@ void GenSAMHub::set_monitor_delay_by_serial(const std::string &serial_or_id, uin
   if (this->defer_user_command_([this, serial_or_id, samples]() {
         this->set_monitor_delay_by_serial(serial_or_id, samples);
       })) return;
-  const uint32_t delay = std::min(samples, MAX_DELAY_SAMPLES);
+  const uint32_t delay = this->clamp_monitor_delay(serial_or_id, samples);
 
   GenSAMMonitorBinding *binding = registry_.find_binding_by_serial_or_id(serial_or_id);
   if (binding != nullptr) {
@@ -1407,6 +1406,11 @@ void GenSAMHub::set_monitor_delay_by_serial(const std::string &serial_or_id, uin
     return;
   }
   this->set_monitor_delay(mon->address, delay);
+}
+
+uint32_t GenSAMHub::clamp_monitor_delay(const std::string &serial_or_id, uint32_t samples) {
+  const GenSAMMonitor *mon = registry_.find_by_serial_or_id(serial_or_id);
+  return std::min(samples, mon != nullptr ? mon->max_delay_samples() : MAX_DELAY_SAMPLES);
 }
 
 void GenSAMHub::send_audio_source_frame(uint8_t address, uint8_t source, uint8_t channel, bool is_subwoofer) {

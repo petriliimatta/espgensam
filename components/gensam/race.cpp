@@ -874,7 +874,8 @@ void GenSAMHub::race_step_applying_group_(uint32_t now) {
       registry_.set_binding_crossover(*mon->binding, dev.crossover_hz);
       registry_.set_binding_input(*mon->binding, dev.source, dev.aes3_channel);
       registry_.set_binding_level(*mon->binding, bypassed ? 0.0f : dev.level_db);
-      registry_.set_binding_delay(*mon->binding, bypassed ? 0 : dev.delay_samples);
+      registry_.set_binding_delay(*mon->binding,
+                                  bypassed ? 0 : std::min(dev.delay_samples, max_delay_samples(mon->is_subwoofer())));
     }
     apply_.configured++;
     auto &state = speaker_settings_[mon->unique_id];

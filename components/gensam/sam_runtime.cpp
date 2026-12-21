@@ -169,23 +169,29 @@ bool convert_node(const Node &node, double group_crossover, bool utf8_input, Sam
   dev.value.lfe_level_db = static_cast<float>(lfe_level);
   double normalized = std::fmod(phase, 360.0);
   if (normalized < 0) normalized += 360;
-  double tof_ms;
-  if (!field(node.fields, "Time-of-flight_Compensation", 0, tof_ms, error)) return false;
+  double tof_ms, video_ms;
+  if (!field(node.fields, "Time-of-flight_Compensation", 0, tof_ms, error) ||
+      !field(node.fields, "Video_Delay", 0, video_ms, error)) return false;
   if (tof_ms < 0) { error = "Negative Time-of-flight_Compensation"; return false; }
-  double delay;
-  if (tof_ms != 0) {
-    // Both land in the one node delay and their combination is uncaptured: apply ToF alone.
-    if (normalized != 0)
-      warnings.push_back("Time-of-flight_Compensation and Phase(degrees) both set; phase ignored");
-    delay = std::nearbyint(tof_ms * 48.0);
-  } else {
-    if ((!has_crossover || crossover == 1) && normalized != 0)
+  if (video_ms < 0) { error = "Negative Video_Delay"; return false; }
+  // Summed in milliseconds and rounded once, as GLM does; see DSP_SUB_DELAY in const.h.
+  double delay_ms = tof_ms + video_ms;
+  if (normalized != 0) {
+    if (!sub)
+      warnings.push_back("Phase(degrees) ignored on a non-subwoofer");
+    else if (!has_crossover || crossover < MIN_CROSSOVER_HZ)
       warnings.push_back("Phase ignored without a bass-management crossover");
-    delay = !has_crossover || crossover == 1 ? 0 : std::nearbyint(normalized / 360.0 / crossover * 48000.0);
+    else
+      delay_ms += normalized / 360.0 / crossover * 1000.0;
   }
-  if (delay > 9216) { error = "Delay out of range"; return false; }
+  const uint32_t max_samples = max_delay_samples(sub);
+  double delay = std::nearbyint(delay_ms * DSP_DELAY_RATE_HZ / 1000.0);
+  if (delay > max_samples) {
+    warnings.push_back("Delay capped at " + std::to_string(max_samples * 1000 / DSP_DELAY_RATE_HZ) + " ms");
+    delay = max_samples;
+  }
   dev.value.delay_samples = static_cast<uint32_t>(delay);
-  for (const char *name : {"Optional_Gain", "Video_Delay", "SubwooferGroupID"}) {
+  for (const char *name : {"Optional_Gain", "SubwooferGroupID"}) {
     double v;
     if (!field(node.fields, name, 0, v, error)) return false;
     if (v != 0) warnings.push_back(std::string(name) + " is not applied");

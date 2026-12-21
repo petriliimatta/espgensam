@@ -205,8 +205,10 @@ static constexpr uint8_t VOLUME_PAYLOAD_SILENCE[3] = {0x00, 0x00, 0x02};
 ///    round(((phase_degrees mod 360) / 360) / crossover_hz * 48000) reproduced all three
 ///    captured groups exactly (289, 267 and 67 samples). In those captures the setup file's
 ///    Time-of-flight_Compensation was zero; where it is set, GLM sends round(ms * 48) (0.85 ms
-///    was captured as 41 samples). The runtime .sam importer applies ToF alone when both are set,
-///    since how GLM combines them has not been captured.
+///    was captured as 41 samples). How the two combine comes from an unofficial description of
+///    GLM, not Genelec documentation, and is not yet captured: GLM sums the time of flight, the
+///    phase delay (subwoofers only, and only with a crossover) and Video_Delay in milliseconds,
+///    caps the sum per device class (see MAX_DELAY_SAMPLES), and rounds once.
 ///@{
 static constexpr uint8_t DSP_SUB_LEVEL = 0x01;  ///< Level compensation / boundaries.
 static constexpr uint8_t DSP_SUB_DELAY = 0x02;  ///< Time-of-flight delay, samples at 48 kHz.
@@ -275,13 +277,24 @@ static constexpr float MAX_LEVEL_DB = 0.0f;     ///< Unity; attenuation only.
 static constexpr float LEVEL_STEP_DB = 0.1f;    ///< Adjustment resolution offered in Home Assistant (dB).
 ///@}
 
-/// Longest time-of-flight delay accepted, in samples at DSP_DELAY_RATE_HZ: 192 ms, which is
-/// the limit the GLM v5 user interface enforces. Captured AutoPhase results are far smaller
-/// (289, 267 and 67 samples), so this is a guard rail rather than a working range.
-static constexpr uint32_t MAX_DELAY_SAMPLES = 9216;
+/// @name Delay ceilings
+///
+/// GLM caps a subwoofer's total delay at 200 ms and a monitor's at 85 ms. Both figures come
+/// from an unofficial description of GLM, not from Genelec documentation or a capture.
+/// MAX_DELAY_SAMPLES is the larger of the two, used wherever the device class is not known
+/// (the Home Assistant range, the group schema, a speaker whose model is not yet read).
+///@{
+static constexpr uint32_t MAX_DELAY_SAMPLES = 9600;          ///< 200 ms; subwoofers.
+static constexpr uint32_t MAX_MONITOR_DELAY_SAMPLES = 4080;  ///< 85 ms; everything else.
+static constexpr float MAX_DELAY_MS = 200.0f;  ///< MAX_DELAY_SAMPLES in milliseconds.
+///@}
 
-/// MAX_DELAY_SAMPLES expressed in milliseconds, which is the unit Home Assistant sees.
-static constexpr float MAX_DELAY_MS = 192.0f;
+/// @brief Delay ceiling for a device class.
+/// @param subwoofer True for a subwoofer.
+/// @return MAX_DELAY_SAMPLES for a subwoofer, otherwise MAX_MONITOR_DELAY_SAMPLES.
+inline constexpr uint32_t max_delay_samples(bool subwoofer) {
+  return subwoofer ? MAX_DELAY_SAMPLES : MAX_MONITOR_DELAY_SAMPLES;
+}
 
 // --- ACK status values ----------------------------------------------------
 static constexpr uint8_t ACK_OK = 0x2D;               ///< Positive ACK
