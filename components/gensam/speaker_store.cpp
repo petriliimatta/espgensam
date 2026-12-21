@@ -16,6 +16,80 @@ void GenSAMHub::set_store_status_(const std::string &value) {
   for (auto &callback : store_status_callbacks_) callback(value);
 }
 
+SpeakerNote GenSAMHub::make_speaker_note_(const GenSAMMonitor &mon, const SpeakerSettingsState &state) const {
+  SpeakerNote note;
+  const auto *group = state.group >= 0 ? this->get_group(static_cast<uint8_t>(state.group)) : nullptr;
+  const auto *dev = group != nullptr ? find_group_device(*group, mon.unique_id) : nullptr;
+  if (dev != nullptr) {
+    note.kind = state.modified ? 'M' : 'G';
+    note.group = group_setting_fingerprint(*group, *dev, mon.is_subwoofer(), peq_design_rate_for(mon));
+  }
+  note.settings = observed_settings_fingerprint(state.frames);
+  return note;
+}
+
+void GenSAMHub::update_speaker_dirty_(SpeakerSettingsState &state, const SpeakerNote &live) {
+  state.dirty = !state.stored_note_known || live.group != state.stored_note.group ||
+                live.settings != state.stored_note.settings;
+}
+
+void GenSAMHub::update_applied_speaker_dirty_(const GenSAMMonitor &mon) {
+  auto &state = speaker_settings_[mon.unique_id];
+  const auto live = this->make_speaker_note_(mon, state);
+  this->update_speaker_dirty_(state, live);
+  if (!state.dirty || !state.stored_note_known || live.group != state.stored_note.group ||
+      state.group < 0 || state.modified) return;
+
+  // Version 1 tags only covered observed writes. Read back missing non-preset settings,
+  // and accept only a fingerprint match without ever dropping a recorded write.
+  std::vector<std::pair<uint32_t, Frame>> missing;
+  const auto add_missing = [&](Frame frame) {
+    uint32_t key;
+    if (setting_frame_key(frame, key) && state.frames.count(key) == 0)
+      missing.emplace_back(key, std::move(frame));
+  };
+  if (mon.system_leds_known)
+    add_missing(make_iss_led_state(mon.address, mon.system_leds_enabled));
+  if (mon.iss_stored_delay_known)
+    add_missing(make_iss_sleep_delay(mon.address, mon.iss_stored_delay_min));
+  if (mon.iss_stored_threshold_known)
+    add_missing(make_iss_threshold(mon.address, mon.iss_stored_threshold_dbu));
+  for (size_t mask = 1; mask < (1U << missing.size()); ++mask) {
+    for (size_t i = 0; i < missing.size(); ++i)
+      if (mask & (1U << i)) state.frames.emplace(missing[i]);
+    if (observed_settings_fingerprint(state.frames) == state.stored_note.settings) {
+      state.dirty = false;
+      return;
+    }
+    for (size_t i = 0; i < missing.size(); ++i)
+      if (mask & (1U << i)) state.frames.erase(missing[i].first);
+  }
+}
+
+void GenSAMHub::reconcile_speaker_readback_(const GenSAMMonitor &mon) {
+  if (store_status_ != "Unsaved changes" || store_requested_) return;
+  const auto found = speaker_settings_.find(mon.unique_id);
+  if (found == speaker_settings_.end()) return;
+  const auto &state = found->second;
+  if (state.group < 0 || !state.applied || state.modified || !state.dirty) return;
+  this->update_applied_speaker_dirty_(mon);
+  if (!state.dirty) {
+    note_update_requested_ = true;
+    this->refresh_store_status_();
+  }
+}
+
+void GenSAMHub::refresh_store_status_() {
+  bool all_saved = !registry_.empty(), unsaved = false;
+  for (const auto &entry : registry_.monitors()) {
+    const auto found = speaker_settings_.find(entry.second.unique_id);
+    if (!entry.second.online || found == speaker_settings_.end() || !found->second.stored_note_known)
+      all_saved = false;
+    if (found != speaker_settings_.end()) unsaved |= found->second.dirty;
+  }
+  this->set_store_status_(unsaved ? "Unsaved changes" : all_saved ? "Saved" : "Unknown");
+}
+
 void GenSAMHub::store_speaker_settings() {
   if (!can_transmit() || arbiter_.is_active()) {
     ESP_LOGW(TAG, "Cannot store speaker settings: bus unavailable");
@@ -49,7 +123,11 @@ void GenSAMHub::record_setting_frame_(const Frame &frame, bool external) {
   for (const auto &entry : registry_.monitors()) {
     if (frame.address != BROADCAST_ADDRESS && frame.address != entry.first) continue;
     auto &state = speaker_settings_[entry.second.unique_id];
-    if (setting) state.frames[key] = frame;
+    if (setting) {
+      const auto previous = state.frames.find(key);
+      if (!external && previous != state.frames.end() && previous->second.payload == frame.payload) continue;
+      state.frames[key] = frame;
+    }
     if (external || (!apply_.active && !speaker_transaction_.active)) {
       state.modified = true;
       state.dirty = true;
@@ -76,6 +154,9 @@ void GenSAMHub::resolve_speaker_groups_() {
     const auto &mon = entry.second;
     auto &state = speaker_settings_[mon.unique_id];
     state.group = -1;
+    if (!mon.online || !state.note_known) {
+      continue;
+    }
     if (profile_restore_failed_.count(mon.address) != 0) {
       ESP_LOGW(TAG, "Monitor 0x%02X profile restore was not acknowledged; identity is untrusted", mon.address);
       state.note_known = false;
@@ -83,7 +164,14 @@ void GenSAMHub::resolve_speaker_groups_() {
     }
     SpeakerNote note;
     if (external_settings_observed_ || !state.note_known ||
-        !parse_speaker_note(state.note, note) || note.kind == 'X') continue;
+        !parse_speaker_note(state.note, note) || note.kind == 'X') {
+      continue;
+    }
+    if (note.stored) {
+      state.stored_note = note;
+      state.stored_note_known = true;
+    }
+    this->update_speaker_dirty_(state, note);
     int matched = -1;
     for (uint8_t i = 0; i < group_count_; i++) {
       const GroupPreset *group = this->get_group(i);
@@ -99,7 +187,6 @@ void GenSAMHub::resolve_speaker_groups_() {
     }
     state.group = matched;
     state.modified = note.kind == 'M';
-    state.dirty = !note.stored;
     // A modified stored preset cannot seed unknown edits from its unmodified catalog values.
     if (matched >= 0 && !state.modified) {
       const auto *group = this->get_group(static_cast<uint8_t>(matched));
@@ -119,6 +206,7 @@ void GenSAMHub::resolve_speaker_groups_() {
       }
     }
   }
+  this->refresh_store_status_();
   this->publish_active_settings_();
 }
 
@@ -169,8 +257,15 @@ bool GenSAMHub::handle_speaker_settings_reply_(const Frame &frame, uint32_t now)
   }
   if (tx.phase == 3) {
     tx.committed++;
-    if (const auto *mon = registry_.find(tx.addresses[tx.index]))
-      speaker_settings_[mon->unique_id].dirty = false;
+    if (const auto *mon = registry_.find(tx.addresses[tx.index])) {
+      auto &state = speaker_settings_[mon->unique_id];
+      SpeakerNote stored_note;
+      if (parse_speaker_note(tx.note, stored_note)) {
+        state.stored_note = stored_note;
+        state.stored_note_known = true;
+        state.dirty = false;
+      }
+    }
   }
   tx.awaiting = false;
   tx.retries = 0;
@@ -301,16 +396,8 @@ void GenSAMHub::service_speaker_settings_(uint32_t now) {
     }
   }
   if (tx.phase == 1) {
-    auto &state = speaker_settings_[mon->unique_id];
-    SpeakerNote note;
+    SpeakerNote note = this->make_speaker_note_(*mon, speaker_settings_[mon->unique_id]);
     note.stored = tx.store;
-    const auto *group = state.group >= 0 ? this->get_group(static_cast<uint8_t>(state.group)) : nullptr;
-    const auto *dev = group != nullptr ? find_group_device(*group, mon->unique_id) : nullptr;
-    if (dev != nullptr) {
-      note.kind = state.modified ? 'M' : 'G';
-      note.group = group_setting_fingerprint(*group, *dev, mon->is_subwoofer(), peq_design_rate_for(*mon));
-    }
-    note.settings = observed_settings_fingerprint(state.frames);
     tx.note = encode_speaker_note(note);
     frame = make_user_note_write(address, tx.note);
   } else if (tx.phase == 2 || tx.phase == 4) {

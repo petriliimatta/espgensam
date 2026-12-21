@@ -99,7 +99,7 @@ int httpd_req_recv(AsyncWebServerRequest &r,char *out,size_t len) {
   len=std::min({len,size_t(4),r.input.size()-r.offset});
   memcpy(out,r.input.data()+r.offset,len); r.offset+=len; return static_cast<int>(len);
 }
-constexpr const char *SPEAKER_SETTINGS_OPTION = "Speaker settings";
+constexpr const char *SPEAKER_SETTINGS_OPTION = "Stored settings";
 class AsyncWebHandler {
  public:
   virtual ~AsyncWebHandler()=default;
@@ -442,7 +442,7 @@ assert.match(message.textContent,/offline/,'Apply catches fetch failure');
 namespace select {
 class Select { protected: virtual void control(const std::string &) = 0; };
 }
-constexpr const char *SPEAKER_SETTINGS_OPTION = "Speaker settings";
+constexpr const char *SPEAKER_SETTINGS_OPTION = "Stored settings";
 class GenSAMHub {
  public:
   bool listen_only=false;
@@ -457,7 +457,7 @@ class TestSelect : public GenSAMGroupSelect {
 };
 int main() {
   GenSAMHub hub; TestSelect select; select.set_hub(&hub);
-  select.control("Speaker settings"); assert(hub.selected=="Speaker settings");
+  select.control("Stored settings"); assert(hub.selected=="Stored settings");
   hub.selected.clear();
   select.control("A"); assert(hub.selected.empty());
   select.set_runtime_ready(); hub.listen_only=true;

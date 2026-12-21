@@ -683,7 +683,7 @@ void SamUploadComponent::process_upload_(std::string text) {
                       [](unsigned char ch) { return ch < 0x20 || ch == 0x7F; })) safe_names = false;
     }
     if (!safe_names) {
-      this->set_result_("error", "Setup rejected: group names must not contain control characters or use the reserved name Speaker settings.", warnings);
+      this->set_result_("error", "Setup rejected: group names must not contain control characters or use the reserved name Stored settings.", warnings);
     } else if (!has_device) {
       this->set_result_("error", "Setup rejected: at least one group contains no usable monitors.", warnings);
     } else {

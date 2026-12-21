@@ -91,7 +91,7 @@ static constexpr uint8_t SERVICE_STORE_USER_PARS = 0x33;
 static constexpr uint8_t SERVICE_RESTORE_USER_PARS = 0x34;
 /// Profile 0, the one a speaker loads at start-up.
 static constexpr uint8_t SERVICE_PROFILE_DEFAULT = 0x00;
-static constexpr const char *SPEAKER_SETTINGS_OPTION = "Speaker settings"; ///< Restore stored profiles, not a preset.
+static constexpr const char *SPEAKER_SETTINGS_OPTION = "Stored settings"; ///< Restore stored profiles, not a preset.
 /// Reply deadline for serialized note/profile storage, including potentially slow flash ACKs.
 static constexpr uint32_t SPEAKER_SETTINGS_REPLY_TIMEOUT_MS = 500; ///< Restore stored profiles, not a preset.
 ///@}

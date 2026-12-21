@@ -310,7 +310,7 @@ void GenSAMHub::publish_active_settings_() {
   }
   if (value != active_settings_) {
     active_settings_ = value;
-    for (auto &callback : settings_callbacks_) callback(value);
+    ESP_LOGI(TAG, "Speaker settings identity: %s", value.c_str());
   }
   if (group_select_ != nullptr) {
     const auto *group = active_group_ >= 0 ? this->get_group(static_cast<uint8_t>(active_group_)) : nullptr;

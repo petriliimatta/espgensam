@@ -144,6 +144,7 @@ class GenSAMHub {
   bool send_frame(const Frame &f) { sent.push_back(f); return true; }
   bool send_frame_twice(const Frame &f) { return transmit_ok && send_frame(f); }
   void mark_monitor_seen_(Monitor &) {}
+  void reconcile_speaker_readback_(const Monitor &) {}
   bool start_group_apply_(uint32_t) { return false; }
   void update_bus_status_() {}
   bool sleep_due_(uint32_t) const { return false; }

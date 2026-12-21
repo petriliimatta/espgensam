@@ -160,7 +160,7 @@ at the OEM's ~3 ms spacing instead of once per ~16 ms loop interval.
 
 After rediscovery, espgensam reads identity and resumes volume without sending individual
 input/crossover/level/delay or automatically pushing a preset. Only an explicit group request
-starts the sequence above. Cold ESP boot and the "Speaker settings" option restore profile 0;
+starts the sequence above. Cold ESP boot and the "Stored settings" option restore profile 0;
 normal wake uses the speakers' own stored settings. This avoids the old unducked input
 reselection and repeated wake retuning.
 

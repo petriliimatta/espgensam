@@ -329,14 +329,21 @@ otherwise it returns `null`. These describe the preset, not live readback: bypas
 changes, offline speakers and a pending group push can make actual settings differ.
 
 **Saving speaker settings.** Select a preset and make any adjustments, then press **Store
-Settings to Speakers** to save the current working profile 0, including a known LED choice and
-ISS edits. Until then changes are volatile. **Speaker Store Status** reports progress, success
-or acknowledged partial commits; the operation is not atomic across speakers. All discovered
-speakers must be online, unmuted and unbypassed, and known preset members must be present.
+Settings to Speakers** at the bottom of the **Group Preset** section to save the current
+working profile 0, including a known LED choice and ISS edits. Until then changes are volatile.
+**Speaker Store Status** compares each speaker's live
+group/settings fingerprint with its last confirmed stored tag: matching configurations show
+**Saved**, and differences show **Unsaved changes**. Switching groups doesn't undo LED or ISS
+edits; those can still leave the settings unsaved when you switch back. After discovery the
+comparison may need to wait for LED and ISS readback. Missing or unreadable tags show **Unknown**
+unless another speaker is known to have unsaved changes. Store progress, success and acknowledged
+partial commits are also reported; the operation is not atomic across speakers.
+All discovered speakers must be online, unmuted and unbypassed, and known preset members must be present.
 Presets with disabled/muted members cannot be stored under this safety rule.
 
-**Active Speaker Settings** distinguishes a matching preset, modified/unsaved settings,
-mixed speakers, and observed external settings. The controller owns and overwrites the
+**Group Preset** shows the group the speakers are recognized as running, or **Stored
+settings** when no single group is recognized (mixed, external or unknown settings; details
+are logged). The controller owns and overwrites the
 speaker's user-notes field with a 21-byte fingerprint tag, verified before committing.
 This is metadata over known configuration payloads, not complete independent DSP readback.
 The tag's store marker means prepared for storage, not proof of a successful commit; a failed
@@ -344,7 +351,7 @@ operation can leave a prepared live tag. Use **Speaker Store Status** for acknow
 An external upload observed on the bus invalidates identity; a GLM upload made while the ESP
 is disconnected may retain an old tag and cannot be reliably detected.
 
-Selecting **Speaker settings** reloads profile 0 and discards unsaved adjustments.
+Selecting **Stored settings** reloads profile 0 and discards unsaved adjustments.
 Only master volume is persisted/resumed by the ESP. Mute, power and bypass are session controls;
 the uploaded SAM catalog is persisted separately and does not automatically select a preset.
 Profile storage and short notes were hardware-verified on 8351B firmware 1.24.07.6470.
@@ -428,8 +435,8 @@ last told. Changing one by hand takes effect immediately but does
 not alter the group. Selecting a group explicitly pushes its values again; wake and rediscovery
 do not automatically reapply an uploaded preset. After sleep or standby, the speakers revert
 to their stored settings, so volatile adjustments can be lost.
-**Active Speaker Settings** reports the recognized preset, including when its settings have
-been modified, or reports mixed, external or unknown settings.
+**Group Preset** keeps showing the group after such hand edits; **Speaker Store Status**
+reports them as unsaved.
 
 **Bypass Calibration** works like GLM's "Cal bypassed" button, for comparing the system with
 and without its calibration. While it is on, every speaker plays with flat EQ, no level trim

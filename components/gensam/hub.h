@@ -137,6 +137,8 @@
 ///    Group identity is fingerprint metadata, not independent readback of every DSP field.
 ///    Observed external writes invalidate identity. An unobserved GLM upload retaining an
 ///    old note can leave a stale tag; see speaker_settings.h for the reference's limits.
+///    The Group Preset select is the only identity entity: it shows a recognized group, or
+///    "Stored settings" otherwise. Finer states (modified, mixed, external) are only logged.
 ///
 /// 8. Hub-Managed ISS Sleep:
 ///    A speaker's own ISS cannot work under continuous polling: every CMD_QUERY_STATUS resets
@@ -415,17 +417,8 @@ class GenSAMHub : public Component {
   /// Volume is never changed to a startup level by this action.
   void store_speaker_settings();
 
-  /// @brief Current preset identity inferred from notes and observed changes, not DSP readback.
-  const std::string &get_active_settings() const { return active_settings_; }
-
   /// @brief Most recent explicit store result or progress.
   const std::string &get_store_status() const { return store_status_; }
-
-  /// @brief Observe aggregate preset identity changes.
-  /// @param cb Callback receiving the display state.
-  void add_settings_callback(std::function<void(const std::string &)> cb) {
-    settings_callbacks_.push_back(std::move(cb));
-  }
 
   /// @brief Observe store progress and errors.
   /// @param cb Callback receiving the display state.
@@ -1092,19 +1085,31 @@ class GenSAMHub : public Component {
   void fail_speaker_settings_(const std::string &reason);
   /// @brief Publish store progress or errors.
   void set_store_status_(const std::string &value);
-  /// @brief Publish aggregate identity without assuming all speakers share one preset.
+  /// @brief Publish aggregate saved/unsaved/unknown state from speaker tags.
+  void refresh_store_status_();
+  /// @brief Resolve aggregate identity, log it and reflect it in the group select.
   void publish_active_settings_();
 
   /// @brief Volatile observed settings and identity for one stable hardware ID.
   struct SpeakerSettingsState {
     std::string note;                 ///< Last read or verified working user note.
     bool note_known{false};           ///< True after a successful note read, including empty notes.
+    SpeakerNote stored_note{};        ///< Last identity confirmed by a successful profile commit.
+    bool stored_note_known{false};    ///< True when stored_note is a confirmed storage baseline.
     int group{-1};                   ///< Unique matching catalog entry, or -1.
     bool modified{false};            ///< Configuration changed since a complete preset push.
     bool applied{false};             ///< A complete preset was observed being sent in this session.
     bool dirty{false};               ///< Live settings have not been explicitly committed.
     std::map<uint32_t, Frame> frames; ///< Latest known setting payloads; unknown fields are omitted.
   };
+  /// @brief Build a tag from the current preset and observed setting payloads.
+  SpeakerNote make_speaker_note_(const GenSAMMonitor &mon, const SpeakerSettingsState &state) const;
+  /// @brief Compare the known live and stored fingerprints independently of their tag markers.
+  void update_speaker_dirty_(SpeakerSettingsState &state, const SpeakerNote &live);
+  /// @brief Reconcile a completed preset push with the stored tag using available readback.
+  void update_applied_speaker_dirty_(const GenSAMMonitor &mon);
+  /// @brief Retry the comparison when an ISS setting arrives after a preset push.
+  void reconcile_speaker_readback_(const GenSAMMonitor &mon);
 
   /// @brief One serialized note/store transaction; no unrelated TX shares its reply slot.
   struct SpeakerSettingsTransaction {
@@ -1128,9 +1133,8 @@ class GenSAMHub : public Component {
   bool restore_profiles_on_discovery_{true}; ///< Cold boot/explicit restore loads profile 0 once.
   bool external_settings_observed_{false}; ///< Invalidates tags after an observed GLM write.
   std::map<uint8_t, bool> profile_restore_failed_; ///< Profile loads awaiting or lacking an ACK.
-  std::string active_settings_{"Unknown"}; ///< Metadata identity exposed through callbacks.
+  std::string active_settings_{"Unknown"}; ///< Aggregate identity, logged on change.
   std::string store_status_{"Idle"};  ///< Last store result/progress.
-  std::vector<std::function<void(const std::string &)>> settings_callbacks_;
   std::vector<std::function<void(const std::string &)>> store_status_callbacks_;
 
   Rs485Profile rs485_{};

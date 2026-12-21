@@ -66,7 +66,7 @@
 ///
 /// 6. Explicit Persistence:
 ///    Changes remain volatile until Store Settings to Speakers saves the working profile.
-///    "Speaker settings" explicitly reloads profile 0; normal wake never pushes a preset.
+///    "Stored settings" explicitly reloads profile 0; normal wake never pushes a preset.
 ///
 /// 7. Passive Bus Snooping:
 ///    0x40 and 0x3B frames from external GLM software are snooped, updating the owning

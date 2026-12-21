@@ -27,11 +27,19 @@ def main():
                for key in keys if key != "group_select")
     assert config["group_select"]["web_server"]["sorting_group_id"] == "group_controls"
     assert any(group["id"] == "group_controls" for group in package["web_server"]["sorting_groups"])
+    group_controls = {
+        key: entity["web_server"]["sorting_weight"]
+        for key, entity in config.items()
+        if isinstance(entity, dict)
+        and entity.get("web_server", {}).get("sorting_group_id") == "group_controls"
+    }
+    store_weight = group_controls.pop("store_settings_button")
+    assert store_weight > max(group_controls.values()), group_controls
     group = next(group for group in package["web_server"]["sorting_groups"]
                  if group["id"] == "system_controls")
     assert group["sorting_weight"] < -1
     assert "dim" not in config
-    print("Web controls ordered volume, mute, group, bypass, rediscover; Dim absent")
+    print("Web control order verified; Store Settings to Speakers is last in Group Preset")
 
 
 if __name__ == "__main__":

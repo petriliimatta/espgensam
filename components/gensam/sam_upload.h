@@ -7,7 +7,7 @@
 /// writes, and every hub mutation happen from this component's main-loop callbacks. A validated
 /// setup remains staged until its catalog is saved to a CRC-checked ESP flash slot. After
 /// restart the restored names back the ESPHome select for the lifetime of the boot, alongside
-/// "Speaker settings". Catalog restoration never selects/pushes a preset; legacy startup-group
+/// "Stored settings". Catalog restoration never selects/pushes a preset; legacy startup-group
 /// indices are ignored. Speaker profiles are saved only by the separate explicit store action.
 /// The status snapshot includes each imported PEQ slot; a null band denotes an unused bypass
 /// slot. Its JSON is rebuilt only when the status or preset table changes to avoid repeatedly

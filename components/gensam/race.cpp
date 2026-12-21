@@ -706,7 +706,13 @@ bool GenSAMHub::start_group_apply_(uint32_t now) {
   apply_.last_tx_ms = now - GROUP_WAKE_GAP_MS;
   for (uint8_t i = 0; i < group->device_count; i++) {
     auto &state = speaker_settings_[group->devices[i].unique_id];
-    state = SpeakerSettingsState{};
+    // Keep settings the group doesn't overwrite, such as LED and ISS.
+    state.note.clear();
+    state.note_known = false;
+    state.group = -1;
+    state.modified = false;
+    state.applied = false;
+    state.dirty = true;
   }
 
   // Duck for the duration. The block retunes filters and levels underneath a playing signal,
@@ -761,7 +767,8 @@ void GenSAMHub::finish_group_apply_() {
     for (auto &entry : speaker_settings_) entry.second.group = -1;
   }
   note_update_requested_ = true;
-  this->set_store_status_("Unsaved changes");
+  if (reached_anyone) this->refresh_store_status_();
+  else this->set_store_status_("Unsaved changes");
 
   const GroupPreset *group =
       (active_group_ >= 0) ? this->get_group(static_cast<uint8_t>(active_group_)) : nullptr;
@@ -882,7 +889,7 @@ void GenSAMHub::race_step_applying_group_(uint32_t now) {
     state.group = apply_.group_idx;
     state.modified = this->is_calibration_bypassed_(*mon);
     state.applied = true;
-    state.dirty = true;
+    this->update_applied_speaker_dirty_(*mon);
     mon->mute = dev.enabled ? current_mute_ : true;
     apply_.device_idx++;
     apply_.step = 0;
@@ -1160,12 +1167,14 @@ bool GenSAMHub::handle_iss_reply_(const Frame &frame, uint32_t now) {
     case WAKEUP_OP_ISS_SLEEP_DELAY:
       mon->iss_stored_delay_min = static_cast<uint32_t>(value);
       mon->iss_stored_delay_known = true;
+      this->reconcile_speaker_readback_(*mon);
       ESP_LOGI(TAG, "[0x%02X %s] ISS sleep delay: %u min", mon->address, mon->model.c_str(),
                (unsigned) mon->iss_stored_delay_min);
       break;
     case WAKEUP_OP_ISS_THRESHOLD:
       mon->iss_stored_threshold_dbu = value;
       mon->iss_stored_threshold_known = true;
+      this->reconcile_speaker_readback_(*mon);
       ESP_LOGI(TAG, "[0x%02X %s] ISS threshold: %d dBu", mon->address, mon->model.c_str(),
                (int) value);
       break;
